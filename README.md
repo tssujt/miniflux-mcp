@@ -1,5 +1,7 @@
 # Miniflux MCP Server
 
+[![Docker Hub](https://img.shields.io/docker/v/jwonder/miniflux-mcp?label=docker%20hub&logo=docker)](https://hub.docker.com/r/jwonder/miniflux-mcp)
+
 A Model Context Protocol (MCP) server for interacting with Miniflux RSS reader. This server provides tools to manage feeds, entries, users, and categories through the MCP protocol using [Miniflux Client](https://github.com/miniflux/v2/tree/main/client).
 
 ## Features
@@ -23,7 +25,7 @@ A Model Context Protocol (MCP) server for interacting with Miniflux RSS reader. 
 | Variable | Description | Required |
 |----------|-------------|----------|
 | `MINIFLUX_URL` | Your Miniflux instance URL | Yes |
-| `MINIFLUX_API_KEY` | API key for authentication | Yes* |
+| `MINIFLUX_API_KEY` | API key for authentication (required in both `stdio` and `streamable-http` modes unless using username/password) | Yes* |
 | `MINIFLUX_USERNAME` | Username for basic auth | Yes* |
 | `MINIFLUX_PASSWORD` | Password for basic auth | Yes* |
 
@@ -79,6 +81,8 @@ Add the following `.mcp.json` file to your project root:
 
 The remote server exposes a Streamable HTTP MCP endpoint protected by a static Bearer token.
 
+Miniflux connection variables from [Miniflux Environment Variables](#miniflux-environment-variables) are still required in HTTP mode: set `MINIFLUX_URL` plus either `MINIFLUX_API_KEY` or `MINIFLUX_USERNAME`/`MINIFLUX_PASSWORD` (for example via `--env-file .env`). `MCP_AUTH_TOKEN` is separate and only protects the MCP HTTP endpoint.
+
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `MCP_TRANSPORT` | Set to `streamable-http` | `stdio` |
@@ -89,15 +93,23 @@ The remote server exposes a Streamable HTTP MCP endpoint protected by a static B
 Set a strong token and start the container with the Streamable HTTP transport:
 
 ```bash
+export MINIFLUX_URL='https://your-miniflux-instance.com'
+export MINIFLUX_API_KEY='your_api_key_here'
+# Or, instead of MINIFLUX_API_KEY:
+# export MINIFLUX_USERNAME='your_username'
+# export MINIFLUX_PASSWORD='your_password'
 export MCP_AUTH_TOKEN='replace-with-a-strong-secret'
 
 docker run --rm \
   -p 8080:8080 \
-  --env-file .env \
+  -e MINIFLUX_URL \
+  -e MINIFLUX_API_KEY \
   -e MCP_TRANSPORT=streamable-http \
   -e MCP_AUTH_TOKEN \
   jwonder/miniflux-mcp:latest
 ```
+
+If authenticating with username/password, replace `-e MINIFLUX_API_KEY` with `-e MINIFLUX_USERNAME -e MINIFLUX_PASSWORD`. Alternatively, use `--env-file .env` instead of passing the `MINIFLUX_*` variables individually.
 
 Configure an MCP client to connect to `http://your-server:8080/mcp` and send:
 
