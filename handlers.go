@@ -227,7 +227,7 @@ func (s *MinifluxServer) GetFeedEntry(ctx context.Context, request mcp.CallToolR
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to fetch feed entry: %v", err)), nil
 	}
 
-	entryJSON, err := json.MarshalIndent(entry, "", "  ")
+	entryJSON, err := marshalEntry(entry)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to marshal entry: %v", err)), nil
 	}
@@ -329,7 +329,7 @@ func (s *MinifluxServer) GetCategoryEntry(ctx context.Context, request mcp.CallT
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to fetch category entry: %v", err)), nil
 	}
 
-	entryJSON, err := json.MarshalIndent(entry, "", "  ")
+	entryJSON, err := marshalEntry(entry)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to marshal entry: %v", err)), nil
 	}

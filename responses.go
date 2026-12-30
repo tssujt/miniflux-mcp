@@ -25,6 +25,16 @@ type entryWithCompactFeed struct {
 	Feed *feedSummary `json:"feed,omitempty"`
 }
 
+func marshalEntry(entry *client.Entry) ([]byte, error) {
+	if entry == nil {
+		return json.MarshalIndent(entry, "", "  ")
+	}
+	return json.MarshalIndent(&entryWithCompactFeed{
+		Entry: entry,
+		Feed:  summarizeFeed(entry.Feed),
+	}, "", "  ")
+}
+
 func marshalEntryList(result *client.EntryResultSet) ([]byte, error) {
 	if result == nil {
 		return json.MarshalIndent(result, "", "  ")
