@@ -137,7 +137,7 @@ func (s *MinifluxServer) GetEntry(ctx context.Context, request mcp.CallToolReque
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to fetch entry: %v", err)), nil
 	}
 
-	entryJSON, err := json.MarshalIndent(entry, "", "  ")
+	entryJSON, err := marshalEntry(entry)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to marshal entry: %v", err)), nil
 	}

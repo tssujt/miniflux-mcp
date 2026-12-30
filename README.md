@@ -149,7 +149,7 @@ export MCP_ALLOWED_TOOLS="get_feeds,get_categories,get_entries,get_feed_entries,
 
 When `MCP_ALLOWED_TOOLS` is unset, all tools are registered. When set, disallowed tools are not registered; an empty value or any unknown tool name causes the server to fail at startup.
 
-Entry lists (`get_entries`, `get_feed_entries`, and `get_category_entries`) retain article content, metadata, and pagination totals, but return only compact nested feed metadata: `id`, `title`, `feed_url`, `disabled`, and category `id`/`title` when available. Use `get_feed` for full feed details, including configuration and parsing errors.
+Entry responses (`get_entries`, `get_feed_entries`, `get_category_entries`, `get_entry`, `get_feed_entry`, and `get_category_entry`) retain article content, metadata, and pagination totals (for lists), but return only compact nested feed metadata: `id`, `title`, `feed_url`, `disabled`, and category `id`/`title` when available. Use `get_feed` for full feed details, including configuration and parsing errors.
 
 ### Feed Management (11 tools)
 - `get_feeds` - List RSS/Atom feeds with their IDs, titles, feed URLs, disabled status, and categories

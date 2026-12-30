@@ -103,6 +103,82 @@ func TestEntryListsUseCompactFeeds(t *testing.T) {
 	}
 }
 
+func TestSingleEntryUsesCompactFeed(t *testing.T) {
+	feed := &client.Feed{
+		ID: 42, Title: "Weather", FeedURL: "https://example.com/feed", Disabled: true,
+		Category:        &client.Category{ID: 7, Title: "News", UserID: 1},
+		ParsingErrorMsg: strings.Repeat("fetch failed ", 100), ParsingErrorCount: 3,
+		ScraperRules: "article", Cookie: "session=secret", Username: "user", Password: "secret",
+		ProxyURL: "http://user:pass@proxy.example.com", WebhookURL: "https://hooks.example.com/secret",
+	}
+	entry := &client.Entry{
+		ID: 123, FeedID: 42, UserID: 1, Feed: feed, Title: "Forecast",
+		Content: "<p>Full article content</p>", URL: "https://example.com/article",
+		CommentsURL: "https://example.com/comments", Author: "Author", Status: "unread",
+		Starred: true, Tags: []string{"weather"}, ReadingTime: 5, Language: "en",
+		Date:       time.Date(2026, 9, 4, 0, 0, 0, 0, time.UTC),
+		Enclosures: client.Enclosures{&client.Enclosure{ID: 2, URL: "https://example.com/audio", MimeType: "audio/mpeg"}},
+	}
+
+	payload, err := json.Marshal(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected map[string]any
+	if err := json.Unmarshal(payload, &expected); err != nil {
+		t.Fatal(err)
+	}
+	expected["feed"] = map[string]any{
+		"id": float64(42), "title": "Weather", "feed_url": "https://example.com/feed", "disabled": true,
+		"category": map[string]any{"id": float64(7), "title": "News"},
+	}
+
+	for _, method := range []struct {
+		name string
+		path string
+		call func(*MinifluxServer, context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error)
+	}{
+		{"get_entry", "/v1/entries/123", (*MinifluxServer).GetEntry},
+		{"get_feed_entry", "/v1/feeds/42/entries/123", (*MinifluxServer).GetFeedEntry},
+		{"get_category_entry", "/v1/categories/7/entries/123", (*MinifluxServer).GetCategoryEntry},
+	} {
+		t.Run(method.name, func(t *testing.T) {
+			apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet || r.URL.Path != method.path {
+					t.Errorf("request = %s %s, want GET %s", r.Method, r.URL.Path, method.path)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				if _, err := w.Write(payload); err != nil {
+					t.Error(err)
+				}
+			}))
+			defer apiServer.Close()
+
+			s := &MinifluxServer{client: client.NewClient(apiServer.URL, "test-api-key")}
+			result, err := method.call(s, context.Background(), mcp.CallToolRequest{Params: mcp.CallToolParams{
+				Arguments: map[string]any{"entry_id": float64(123), "feed_id": float64(42), "category_id": float64(7)},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.IsError || len(result.Content) != 1 {
+				t.Fatalf("unexpected tool result: %#v", result)
+			}
+			content, ok := mcp.AsTextContent(result.Content[0])
+			if !ok {
+				t.Fatalf("expected text, got %T", result.Content[0])
+			}
+			var actual map[string]any
+			if err := json.Unmarshal([]byte(content.Text), &actual); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(actual, expected) {
+				t.Error("single entry must preserve article fields while replacing nested feed with its compact summary")
+			}
+		})
+	}
+}
+
 func TestEntryListFilters(t *testing.T) {
 	for _, method := range []struct {
 		name string
