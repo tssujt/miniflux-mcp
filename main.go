@@ -74,16 +74,7 @@ func (s *MinifluxServer) GetFeeds(ctx context.Context, request mcp.CallToolReque
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to fetch feeds: %v", err)), nil
 	}
 
-	summaries := make([]feedSummary, 0, len(feeds))
-	for _, feed := range feeds {
-		if feed == nil {
-			continue
-		}
-
-		summaries = append(summaries, *summarizeFeed(feed))
-	}
-
-	feedsJSON, err := json.MarshalIndent(summaries, "", "  ")
+	feedsJSON, err := marshalFeedList(feeds)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to marshal feeds: %v", err)), nil
 	}
@@ -533,7 +524,7 @@ func (s *MinifluxServer) GetCategoryFeeds(ctx context.Context, request mcp.CallT
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to fetch category feeds: %v", err)), nil
 	}
 
-	feedsJSON, err := json.MarshalIndent(feeds, "", "  ")
+	feedsJSON, err := marshalFeedList(feeds)
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("Failed to marshal feeds: %v", err)), nil
 	}

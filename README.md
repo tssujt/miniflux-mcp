@@ -179,7 +179,7 @@ Entry responses (`get_entries`, `get_feed_entries`, `get_category_entries`, `get
 - `create_category` - Create a new category
 - `update_category` - Update a category title
 - `delete_category` - Delete a category
-- `get_category_feeds` - Get all feeds in a specific category
+- `get_category_feeds` - List feeds in a specific category with the same fields as `get_feeds`
 - `get_category_entries` - Get all entries in a specific category
 - `mark_category_as_read` - Mark all entries in a category as read
 - `refresh_category` - Refresh all feeds in a category

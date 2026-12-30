@@ -19,6 +19,18 @@ func summarizeFeed(feed *client.Feed) *feedSummary {
 	return summary
 }
 
+func marshalFeedList(feeds client.Feeds) ([]byte, error) {
+	summaries := make([]feedSummary, 0, len(feeds))
+	for _, feed := range feeds {
+		if feed == nil {
+			continue
+		}
+
+		summaries = append(summaries, *summarizeFeed(feed))
+	}
+	return json.MarshalIndent(summaries, "", "  ")
+}
+
 // Embed the original entry to preserve article fields, overriding only its feed.
 type entryWithCompactFeed struct {
 	*client.Entry
