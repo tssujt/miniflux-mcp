@@ -1,6 +1,10 @@
 package main
 
 import (
+	"fmt"
+	"os"
+	"strings"
+
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
@@ -101,7 +105,77 @@ func entryFilterProperties(extra map[string]interface{}) map[string]interface{} 
 }
 
 func (s *MinifluxServer) RegisterAllTools(mcpServer *server.MCPServer) {
-	tools := []ToolDefinition{
+	registerTools(mcpServer, s.allTools())
+}
+
+func registerTools(mcpServer *server.MCPServer, tools []ToolDefinition) {
+	for _, toolDef := range tools {
+		mcpServer.AddTool(toolDef.Tool, toolDef.Handler)
+	}
+}
+
+func knownToolNames() map[string]struct{} {
+	tools := (&MinifluxServer{}).allTools()
+	names := make(map[string]struct{}, len(tools))
+	for _, toolDef := range tools {
+		names[toolDef.Tool.Name] = struct{}{}
+	}
+	return names
+}
+
+func loadAllowedTools(known map[string]struct{}) (map[string]struct{}, error) {
+	raw, ok := os.LookupEnv("MCP_ALLOWED_TOOLS")
+	if !ok {
+		return nil, nil
+	}
+	return parseAllowedTools(raw, known)
+}
+
+func parseAllowedTools(raw string, known map[string]struct{}) (map[string]struct{}, error) {
+	allowed := make(map[string]struct{})
+	var unknown []string
+	seenUnknown := make(map[string]struct{})
+
+	for _, part := range strings.Split(raw, ",") {
+		name := strings.TrimSpace(part)
+		if name == "" {
+			continue
+		}
+		if _, ok := known[name]; !ok {
+			if _, seen := seenUnknown[name]; !seen {
+				seenUnknown[name] = struct{}{}
+				unknown = append(unknown, name)
+			}
+			continue
+		}
+		allowed[name] = struct{}{}
+	}
+
+	if len(unknown) > 0 {
+		return nil, fmt.Errorf("unknown tool(s) in MCP_ALLOWED_TOOLS: %s", strings.Join(unknown, ", "))
+	}
+	if len(allowed) == 0 {
+		return nil, fmt.Errorf("MCP_ALLOWED_TOOLS must contain at least one tool name")
+	}
+	return allowed, nil
+}
+
+func filterTools(tools []ToolDefinition, allowed map[string]struct{}) []ToolDefinition {
+	if allowed == nil {
+		return tools
+	}
+
+	filtered := make([]ToolDefinition, 0, len(allowed))
+	for _, toolDef := range tools {
+		if _, ok := allowed[toolDef.Tool.Name]; ok {
+			filtered = append(filtered, toolDef)
+		}
+	}
+	return filtered
+}
+
+func (s *MinifluxServer) allTools() []ToolDefinition {
+	return []ToolDefinition{
 		// Feed Operations
 		{
 			Tool: mcp.Tool{
@@ -933,10 +1007,5 @@ func (s *MinifluxServer) RegisterAllTools(mcpServer *server.MCPServer) {
 			},
 			Handler: s.GetEnclosure,
 		},
-	}
-
-	// Register all tools
-	for _, toolDef := range tools {
-		mcpServer.AddTool(toolDef.Tool, toolDef.Handler)
 	}
 }

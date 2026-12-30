@@ -141,6 +141,14 @@ The unauthenticated health endpoint is available at `/healthz`. For deployment o
 
 The Miniflux MCP Server provides **40+ tools** covering all Miniflux API functionality, which can be found in the [Miniflux API Reference](https://miniflux.app/docs/api.html#go-client).
 
+To expose only a subset of tools (for example, in a read-only deployment), set the optional `MCP_ALLOWED_TOOLS` environment variable to a comma-separated list of tool names:
+
+```bash
+export MCP_ALLOWED_TOOLS="get_feeds,get_categories,get_entries,get_feed_entries,get_category_entries,fetch_counters"
+```
+
+When `MCP_ALLOWED_TOOLS` is unset, all tools are registered. When set, disallowed tools are not registered; an empty value or any unknown tool name causes the server to fail at startup.
+
 Entry lists (`get_entries`, `get_feed_entries`, and `get_category_entries`) retain article content, metadata, and pagination totals, but return only compact nested feed metadata: `id`, `title`, `feed_url`, `disabled`, and category `id`/`title` when available. Use `get_feed` for full feed details, including configuration and parsing errors.
 
 ### Feed Management (11 tools)
