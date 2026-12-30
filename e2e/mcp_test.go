@@ -505,3 +505,109 @@ func TestRemoteMCPServerWithMiniflux(t *testing.T) {
 	}
 	createdCategoryID = 0
 }
+
+func TestMCPServerAllowedTools(t *testing.T) {
+	serverPath := os.Getenv("MCP_SERVER_PATH")
+	if serverPath == "" {
+		t.Fatal("MCP_SERVER_PATH is required")
+	}
+	for _, name := range []string{"MINIFLUX_URL", "MINIFLUX_USERNAME", "MINIFLUX_PASSWORD"} {
+		if os.Getenv(name) == "" {
+			t.Fatalf("%s is required", name)
+		}
+	}
+
+	command := exec.Command(serverPath)
+	command.Env = append(os.Environ(), "MCP_ALLOWED_TOOLS=get_version,get_categories")
+	stdin, err := command.StdinPipe()
+	if err != nil {
+		t.Fatalf("create server stdin: %v", err)
+	}
+	stdout, err := command.StdoutPipe()
+	if err != nil {
+		t.Fatalf("create server stdout: %v", err)
+	}
+	var stderr bytes.Buffer
+	command.Stderr = &stderr
+	if err := command.Start(); err != nil {
+		t.Fatalf("start MCP server: %v", err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		done <- command.Wait()
+	}()
+	t.Cleanup(func() {
+		_ = stdin.Close()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("MCP server exited with error: %v\n%s", err, stderr.String())
+			}
+		case <-time.After(5 * time.Second):
+			_ = command.Process.Kill()
+			<-done
+			t.Errorf("MCP server did not stop after stdin was closed")
+		}
+	})
+
+	client := &rpcClient{input: stdin, output: bufio.NewReader(stdout)}
+	var initialized initializeResult
+	if err := client.request("initialize", map[string]any{
+		"protocolVersion": "2024-11-05",
+		"capabilities":    map[string]any{},
+		"clientInfo": map[string]any{
+			"name":    "miniflux-mcp-ci",
+			"version": "1.0.0",
+		},
+	}, &initialized); err != nil {
+		t.Fatalf("initialize MCP session: %v\n%s", err, stderr.String())
+	}
+	if err := client.notify("notifications/initialized"); err != nil {
+		t.Fatalf("send initialized notification: %v", err)
+	}
+
+	var listed struct {
+		Tools []struct {
+			Name string `json:"name"`
+		} `json:"tools"`
+	}
+	if err := client.request("tools/list", map[string]any{}, &listed); err != nil {
+		t.Fatalf("list tools: %v", err)
+	}
+	toolNames := make([]string, 0, len(listed.Tools))
+	for _, tool := range listed.Tools {
+		toolNames = append(toolNames, tool.Name)
+	}
+	slices.Sort(toolNames)
+	want := []string{"get_categories", "get_version"}
+	if !slices.Equal(toolNames, want) {
+		t.Fatalf("tools/list = %v, want %v", toolNames, want)
+	}
+
+	if _, err := client.callTool("get_version", map[string]any{}); err != nil {
+		t.Fatalf("call allowed tool get_version: %v", err)
+	}
+	if _, err := client.callTool("create_category", map[string]any{"title": "should-fail"}); err == nil {
+		t.Fatal("call disallowed tool create_category succeeded, want error")
+	}
+}
+
+func TestMCPServerRejectsUnknownAllowedTool(t *testing.T) {
+	serverPath := os.Getenv("MCP_SERVER_PATH")
+	if serverPath == "" {
+		t.Fatal("MCP_SERVER_PATH is required")
+	}
+
+	command := exec.Command(serverPath)
+	command.Env = append(os.Environ(), "MCP_ALLOWED_TOOLS=unknown_tool")
+	var stderr bytes.Buffer
+	command.Stderr = &stderr
+	err := command.Run()
+	if err == nil {
+		t.Fatal("MCP server exited cleanly with unknown MCP_ALLOWED_TOOLS, want error")
+	}
+	if !strings.Contains(stderr.String(), "unknown_tool") {
+		t.Fatalf("stderr = %q, want it to mention unknown_tool", stderr.String())
+	}
+}
