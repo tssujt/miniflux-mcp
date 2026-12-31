@@ -664,7 +664,7 @@ func (s *MinifluxServer) allTools() []ToolDefinition {
 		{
 			Tool: mcp.Tool{
 				Name:        "get_category_feeds",
-				Description: "Get all feeds in a specific category",
+				Description: "List feeds in a specific category with their IDs, titles, feed URLs, disabled status, and categories. Use get_feed to retrieve full details for a specific feed.",
 				InputSchema: mcp.ToolInputSchema{
 					Type: "object",
 					Properties: map[string]interface{}{
